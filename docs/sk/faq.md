@@ -26,7 +26,7 @@ Nie. meta-scraper číta HTML, ktoré vráti server. Stránky, ktoré si metadá
 
 ## Prečo je `og:image` relatívna URL?
 
-Parsery vracajú hodnotu tak, ako ju stránka zapísala. Vyriešte ju voči URL stránky sami; robí to [príklad s náhľadom odkazu](./examples/link-preview.md), ktorý navyše zahodí URL, ktoré nie sú http(s).
+`parseUrl()` vyrieši relatívne hodnoty `og:image` a `og:url` voči efektívnej URL stránky (po presmerovaniach) s ohľadom na `<base href>`. Pri vlastnom načítavaní predajte URL stránky ako tretí argument `parse()`; bez nej sa hodnoty vrátia tak, ako ich napísala stránka. Nahrádzajú sa len výsledky `http`/`https`; iné schémy zostávajú tak, ako sú.
 
 ## Ako prečítam Twitter karty, mikrodáta alebo iné značkovanie?
 

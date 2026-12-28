@@ -45,6 +45,6 @@ An empty parser list is allowed: you get an empty `Meta` (`parseUrl($url, [])` i
 ## What the parsers do not do
 
 - **Run JavaScript.** Metadata that a page adds in the browser is not in the HTML the server returns.
-- **Resolve relative URLs.** An `og:image` of `/img/a.jpg` is returned as `/img/a.jpg`; resolve it against the page URL yourself (the [link preview example](../examples/link-preview.md) does).
+- **Resolve relative URLs.** `parseUrl()` resolves relative `og:image` and `og:url` values against the effective page URL, honouring a `<base href>`; `parse()` does the same when given a base URL as its third argument. Without a base URL the values are returned as written.
 - **Validate values.** URLs, types and dates are returned as the page wrote them (dates keep the page's offset and must be absolute, see [The Meta object](./meta.md#dates)).
 - **Throw on bad input.** Malformed HTML or JSON gives the values that could be read; see [Error handling](./errors.md).

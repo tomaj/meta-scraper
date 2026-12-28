@@ -7,6 +7,7 @@ namespace Tomaj\Scraper;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\TransferStats;
 use Tomaj\Scraper\Exception\FetchException;
 use Tomaj\Scraper\Parser\ParserInterface;
 
@@ -73,29 +74,100 @@ final class Scraper
      */
     public function parseUrl(string $url, array $parsers): Meta
     {
+        $requestOptions = $this->requestOptions;
+        $effectiveUrl = $url;
+        // @phpstan-ignore-next-line ("on_stats" is not part of GuzzleOptions, but a caller may pass it at runtime)
+        if ($this->httpClient instanceof Client && !array_key_exists('on_stats', $requestOptions)) {
+            // PSR-7 responses do not expose the final URI after redirects; on_stats does.
+            $requestOptions['on_stats'] = static function (TransferStats $stats) use (&$effectiveUrl): void {
+                $effectiveUrl = (string) $stats->getEffectiveUri();
+            };
+        }
+
         try {
-            $response = $this->httpClient->request('GET', $url, $this->requestOptions);
+            $response = $this->httpClient->request('GET', $url, $requestOptions);
         } catch (GuzzleException $e) {
             throw new FetchException($url, $e);
         }
 
         $this->body = (string) $response->getBody();
 
-        return $this->parse($this->body, $parsers);
+        return $this->parse($this->body, $parsers, $effectiveUrl);
     }
 
     /**
      * Runs the parsers in order; a value found by an earlier parser is kept.
      *
+     * When $baseUrl is given, relative og:image and og:url values (from any parser) are resolved against it,
+     * honouring a <base href> in the document. Without a base URL the values are left as written.
+     * Only http/https results are substituted; values with another scheme are left as written.
+     *
      * @param array<ParserInterface> $parsers
      */
-    public function parse(string $content, array $parsers): Meta
+    public function parse(string $content, array $parsers, ?string $baseUrl = null): Meta
     {
         $meta = new Meta();
         foreach ($parsers as $parser) {
             $meta->merge($parser->parse($content));
         }
+
+        $this->resolveUrls($meta, $content, $baseUrl);
+
         return $meta;
+    }
+
+    private function resolveUrls(Meta $meta, string $content, ?string $baseUrl): void
+    {
+        $base = $this->effectiveBase($content, $baseUrl);
+        if ($base === null) {
+            return;
+        }
+
+        $ogImage = $meta->getOgImage();
+        if ($ogImage !== null && $ogImage !== '') {
+            $resolved = UrlResolver::resolve($base, $ogImage);
+            if ($resolved !== null && UrlResolver::isHttp($resolved)) {
+                $meta->setOgImage($resolved);
+            }
+        }
+
+        $ogUrl = $meta->getOgUrl();
+        if ($ogUrl !== null && $ogUrl !== '') {
+            $resolved = UrlResolver::resolve($base, $ogUrl);
+            if ($resolved !== null && UrlResolver::isHttp($resolved)) {
+                $meta->setOgUrl($resolved);
+            }
+        }
+    }
+
+    /**
+     * The <base href> of the document, resolved against $baseUrl, wins over $baseUrl itself.
+     * Returns null when neither gives an http/https base to resolve against.
+     */
+    private function effectiveBase(string $content, ?string $baseUrl): ?string
+    {
+        $baseHref = $this->baseHref($content);
+        if ($baseHref !== null && $baseHref !== '') {
+            if ($baseUrl !== null && $baseUrl !== '') {
+                $resolved = UrlResolver::resolve($baseUrl, $baseHref);
+                if ($resolved !== null && UrlResolver::isHttp($resolved)) {
+                    return $resolved;
+                }
+            } elseif (UrlResolver::isHttp($baseHref)) {
+                return $baseHref;
+            }
+        }
+
+        return $baseUrl !== null && $baseUrl !== '' && UrlResolver::isHttp($baseUrl) ? $baseUrl : null;
+    }
+
+    private function baseHref(string $content): ?string
+    {
+        if (preg_match('/<base\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $content, $matches) !== 1) {
+            return null;
+        }
+
+        return $matches[2] ?? $matches[1];
     }
 
     /**
