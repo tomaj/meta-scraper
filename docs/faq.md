@@ -26,7 +26,7 @@ No. meta-scraper reads the HTML the server returns. For pages that build their m
 
 ## Why is `og:image` a relative URL?
 
-The parsers return the value as the page wrote it. Resolve it against the page URL yourself; the [link preview example](./examples/link-preview.md) does, and also drops non-http(s) URLs.
+`parseUrl()` resolves relative `og:image` and `og:url` values against the effective page URL (after redirects), honouring a `<base href>`. When fetching yourself, pass the page URL as the third argument to `parse()`; without it, values are returned as the page wrote them. Only `http`/`https` results are substituted; other schemes are left as written.
 
 ## How do I read Twitter cards, microdata or other markup?
 

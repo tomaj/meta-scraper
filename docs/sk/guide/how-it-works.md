@@ -45,6 +45,6 @@ Prázdny zoznam parserov je povolený: dostanete prázdny `Meta` (`parseUrl($url
 ## Čo parsery nerobia
 
 - **Nespúšťajú JavaScript.** Metadáta, ktoré stránka pridá až v prehliadači, v HTML zo servera nie sú.
-- **Nedopĺňajú relatívne URL.** `og:image` s hodnotou `/img/a.jpg` sa vráti ako `/img/a.jpg`; voči URL stránky si ju doplňte sami (robí to [príklad náhľadu odkazu](../examples/link-preview.md)).
+- **Relatívne URL.** `parseUrl()` vyrieši relatívne hodnoty `og:image` a `og:url` voči efektívnej URL stránky s ohľadom na `<base href>`; `parse()` to robí, keď dostane základnú URL ako tretí argument. Bez základnej URL sa hodnoty vrátia tak, ako ich napísala stránka.
 - **Nevalidujú hodnoty.** URL, typy a dátumy sa vracajú tak, ako ich stránka zapísala (dátumy si zachovajú posun zo stránky a musia byť absolútne, pozrite si [Objekt Meta](./meta.md#dates)).
 - **Nevyhadzujú výnimky pri zlom vstupe.** Poškodené HTML alebo JSON dá tie hodnoty, ktoré sa dali prečítať; pozrite si [Spracovanie chýb](./errors.md).
